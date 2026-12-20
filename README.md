@@ -1,47 +1,47 @@
 # Ascify
 
-**Turn images into character art.** Ascify is a self-hosted web app and Python CLI for converting photos and animated GIF/WebP files into text, PNG, SVG, GIF, or WebP output.
+**把图片转换成字符画。** Ascify 是一个可自行部署的网页应用和 Python 命令行工具，支持将照片及 GIF / WebP 动图转换为文本、PNG、SVG、GIF 或 WebP。
 
-[Developer: CBA](https://cba.li)
+开发者：[CBA](https://cba.li)
 
-## Features
+## 功能
 
-- 11 language-aware character sets, each with simple and detailed density ramps.
-- Live preview with adjustable columns, paper color, color output, brightness, contrast, inversion, and custom characters.
-- GIF and animated WebP input with frame progress and GIF download.
-- TXT, PNG, SVG, GIF, and WebP export; copy text as plain text, Markdown, or HTML.
-- Presets, shareable settings links, and a local list of recent images.
-- In-memory image processing, bounded render cache, upload and pixel limits, and per-client rate limiting.
+- 支持 11 种语言字符集，每种语言提供简洁和细腻两档字符密度。
+- 实时预览，可调整列数、纸张颜色、彩色输出、亮度、对比度、反色和自定义字符。
+- 支持 GIF 与动态 WebP 输入；动图渲染显示帧进度，可下载为 GIF。
+- 支持导出 TXT、PNG、SVG、GIF 和 WebP；字符结果可复制为纯文本、Markdown 或 HTML。
+- 提供预设、可分享的设置链接，以及保存在本机浏览器中的最近作品。
+- 服务端不保存上传图片；提供有容量限制的渲染缓存、上传与像素限制，以及客户端限速。
 
-## Run with Docker Compose
+## Docker Compose 部署
 
-Requirements: Docker Engine and the Compose plugin.
+需要安装 Docker Engine 和 Docker Compose 插件。
 
 ```sh
-git clone <repository-url> Ascify
+git clone <仓库地址> Ascify
 cd Ascify
 docker compose up -d --build
 ```
 
-Open <http://127.0.0.1:8002/>. Add `?sample=1` to load the included sample image. Check service health at <http://127.0.0.1:8002/health>.
+打开 <http://127.0.0.1:8002/> 使用工具。添加 `?sample=1` 可自动载入项目示例图。健康检查地址为 <http://127.0.0.1:8002/health>。
 
-By default, Compose listens on `0.0.0.0:8002` and forwards to the container's port `8000`. To change the host port, create or edit `.env`:
+默认监听 `0.0.0.0:8002`，并映射到容器的 `8000` 端口。修改宿主机端口时，在项目根目录创建或编辑 `.env`：
 
 ```dotenv
 ASCIFY_PORT=8083
 ```
 
-To bind only on the local machine, also set:
+如只需本机访问，可同时设置：
 
 ```dotenv
 ASCIFY_HOST=127.0.0.1
 ```
 
-Apply Compose setting changes with `docker compose up -d --build`. View logs with `docker compose logs --tail=100 -f ascify`; stop the service with `docker compose down`.
+修改 Compose 配置后执行 `docker compose up -d --build`。查看日志：`docker compose logs --tail=100 -f ascify`；停止服务：`docker compose down`。
 
-## Run locally
+## 本地运行
 
-Requires Python 3.10+ and DejaVu Sans Mono and Noto Sans CJK system fonts (Debian/Ubuntu: `fonts-dejavu-core fonts-noto-cjk`).
+需要 Python 3.10 或更新版本，以及 DejaVu Sans Mono 和 Noto Sans CJK 字体。Debian / Ubuntu 可安装 `fonts-dejavu-core` 与 `fonts-noto-cjk`。
 
 ```sh
 python3 -m venv .venv
@@ -50,41 +50,41 @@ pip install -r requirements.txt
 uvicorn ascify.app:app --reload --port 8002
 ```
 
-The font resolver checks `ASCIFY_FONT_DIR`, `./fonts`, and system font directories. `/health` reports the fonts currently selected.
+字体会依次从 `ASCIFY_FONT_DIR`、项目内的 `./fonts` 和系统字体目录中查找。访问 `/health` 可查看当前选中的字体。
 
-## Use the CLI
+## 命令行
 
-The CLI writes text or PNG files:
+CLI 支持输出 TXT 或 PNG：
 
 ```sh
 python -m ascify.cli static/sample.jpg -o out.txt --columns 120
 python -m ascify.cli static/sample.jpg -o out.png --language chinese --color
 ```
 
-Use `ascify --help` to see available arguments after installing the package.
+安装项目后可运行 `ascify --help` 查看所有参数。
 
 ## HTTP API
 
-Interactive documentation is available at `/api/docs`.
+交互式接口文档位于 `/api/docs`。
 
-### Render
+### 图片渲染
 
-`POST /api/render` accepts a multipart form with the required `file` field and these options:
+`POST /api/render` 接收 multipart 表单，必须提供 `file` 字段，并可使用以下参数：
 
-| Field | Values | Default |
+| 参数 | 取值 | 默认值 |
 | --- | --- | --- |
-| `format` | `txt`, `png`, `svg`, `gif`, `webp` | `txt` |
-| `mode` | `simple`, `complex` | `complex` |
-| `language` | `english`, `german`, `french`, `spanish`, `italian`, `portuguese`, `polish`, `russian`, `chinese`, `japanese`, `korean` | `english` |
+| `format` | `txt`、`png`、`svg`、`gif`、`webp` | `txt` |
+| `mode` | `simple`、`complex` | `complex` |
+| `language` | `english`、`german`、`french`、`spanish`、`italian`、`portuguese`、`polish`、`russian`、`chinese`、`japanese`、`korean` | `english` |
 | `columns` | 16–400 | `150` |
-| `paper` | `bone`, `ink` | `ink` |
-| `color` | `true`, `false` | `false` |
+| `paper` | `bone`、`ink` | `ink` |
+| `color` | `true`、`false` | `false` |
 | `scale` | 1–4 | `2` |
-| `brightness`, `contrast` | -100–100 | `0` |
-| `invert` | `true`, `false` | `false` |
-| `charset` | Custom characters, up to 120 characters | Empty (use language ramp) |
+| `brightness`、`contrast` | -100–100 | `0` |
+| `invert` | `true`、`false` | `false` |
+| `charset` | 最多 120 个字符的自定义字符集 | 空（使用语言字符集） |
 
-Example:
+示例：
 
 ```sh
 curl -fsS -o sheet.png \
@@ -93,44 +93,44 @@ curl -fsS -o sheet.png \
   http://127.0.0.1:8002/api/render
 ```
 
-`POST /api/inspect` accepts `file` and returns image dimensions, frame count, animation status, and duration. `GET /api/options` returns supported settings, and `GET /api/ramp` returns the character ramp for a language and mode.
+`POST /api/inspect` 接收 `file`，返回图片尺寸、帧数、动画状态和时长。`GET /api/options` 返回支持的选项，`GET /api/ramp` 返回指定语言和模式的字符梯度。
 
-The web app uses `POST /api/render-job`, `GET /api/render-job/{id}`, and `GET /api/render-job/{id}/result` for animated progress. Send `DELETE /api/render-job/{id}` to cancel an active task. Direct GIF/WebP rendering through `/api/render` is also supported. Animated TXT and PNG output use the first frame.
+网页端通过 `POST /api/render-job`、`GET /api/render-job/{id}` 和 `GET /api/render-job/{id}/result` 获取动图渲染进度；发送 `DELETE /api/render-job/{id}` 可取消任务。也可以直接通过 `/api/render` 同步渲染 GIF / WebP。动图输入的 TXT 和 PNG 输出只使用第一帧。
 
-Successful render responses include `X-Ascify-Columns`, `X-Ascify-Rows`, and `X-Ascify-Ms`. Animated output also includes `X-Ascify-Frames` and `X-Ascify-Animated`. `X-Ascify-Cache` indicates a cache hit or miss.
+渲染成功时，响应头包含 `X-Ascify-Columns`、`X-Ascify-Rows` 和 `X-Ascify-Ms`。动图结果还包含 `X-Ascify-Frames` 和 `X-Ascify-Animated`。`X-Ascify-Cache` 表示缓存命中或未命中。
 
-## Configuration
+## 环境变量
 
-| Environment variable | Default | Purpose |
+| 变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `ASCIFY_PORT` | `8002` | Host port in Compose |
-| `ASCIFY_HOST` | `0.0.0.0` | Host bind address in Compose |
-| `ASCIFY_MAX_UPLOAD_MB` | `12` | Maximum uploaded file size |
-| `ASCIFY_MAX_PIXELS` | `24000000` | Maximum decoded image pixels |
-| `ASCIFY_MAX_FRAMES` | `72` | Maximum animation frames |
-| `ASCIFY_MAX_RENDER_SECONDS` | `45` | Render wait timeout |
-| `ASCIFY_RENDER_CACHE_ITEMS` | `32` | Maximum cached render results; `0` disables cache |
-| `ASCIFY_RENDER_CACHE_MB` | `128` | Render cache memory limit; `0` disables cache |
-| `ASCIFY_RATE_LIMIT` | `40` | Requests per client per window; `0` disables limiting |
-| `ASCIFY_RATE_WINDOW` | `60` | Rate limit window in seconds |
-| `ASCIFY_FONT_DIR` | — | Optional font directory for local runs |
+| `ASCIFY_PORT` | `8002` | Compose 映射到宿主机的端口 |
+| `ASCIFY_HOST` | `0.0.0.0` | Compose 宿主机监听地址 |
+| `ASCIFY_MAX_UPLOAD_MB` | `12` | 上传文件大小上限 |
+| `ASCIFY_MAX_PIXELS` | `24000000` | 图片解码像素上限 |
+| `ASCIFY_MAX_FRAMES` | `72` | 动图最大帧数 |
+| `ASCIFY_MAX_RENDER_SECONDS` | `45` | 渲染等待超时 |
+| `ASCIFY_RENDER_CACHE_ITEMS` | `32` | 缓存结果数量上限；设为 `0` 关闭缓存 |
+| `ASCIFY_RENDER_CACHE_MB` | `128` | 渲染缓存内存上限；设为 `0` 关闭缓存 |
+| `ASCIFY_RATE_LIMIT` | `40` | 每个客户端在一个限速窗口内的请求数；设为 `0` 关闭限速 |
+| `ASCIFY_RATE_WINDOW` | `60` | 限速窗口，单位为秒 |
+| `ASCIFY_FONT_DIR` | — | 本地运行时的可选字体目录 |
 
-The rate limiter and render cache are in-process. For multiple workers or public deployments, put shared rate limiting at a reverse proxy.
+限速器和渲染缓存仅在当前进程内共享。使用多个 worker 或面向公网部署时，建议在反向代理层配置共享限速。
 
-## Development
+## 开发与测试
 
-Install development dependencies and run the test suite:
+安装开发依赖并运行测试：
 
 ```sh
 pip install -e '.[dev]'
 pytest -q
 ```
 
-See [DEVELOPMENT.md](DEVELOPMENT.md) for local setup, smoke checks, and Docker workflows.
+本地开发、冒烟检查和 Docker 操作详见 [DEVELOPMENT.md](DEVELOPMENT.md)。
 
-## Notes
+## 说明
 
-- Ascify does not persist uploaded images; request uploads may be temporarily buffered by the web framework and are discarded after the request.
-- Ascify handles still images and GIF/WebP animations; it does not process video or audio.
-- Docker installs redistributable DejaVu and Noto fonts. The repository does not bundle fonts.
-- Animation rendering is CPU intensive; the frame limit and render timeout can be adjusted with the environment variables above.
+- Ascify 不会持久保存上传图片。Web 框架可能会在请求期间临时缓冲上传内容，请求结束后会丢弃。
+- 支持静态图片和 GIF / WebP 动图，不处理视频或音频。
+- Docker 镜像安装可再分发的 DejaVu 和 Noto 字体；项目仓库不包含字体文件。
+- 动图渲染需要较多 CPU 资源，可通过上述环境变量调整帧数和渲染超时。
