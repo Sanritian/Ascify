@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ascify — 把照片写成字符</title>
+<meta name="description" content="把照片转换成字符画。十种或七十种字符、十一种语言，支持动图。">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css?v=3">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="wordmark">Ascify</span>
+    <span class="tag">图片&nbsp;→&nbsp;字符</span>
+  </div>
+  <div class="meta" id="health" aria-live="polite"></div>
+</header>
+
+<main>
+
+  <section class="intro">
+    <p class="eyebrow">一个字符，就是一个像素</p>
+    <h1>把每个像素，写成<span class="accent">清新的字符</span>。</h1>
+    <p class="lede">拖入一张照片，用十种或七十种字符、十一种语言重绘成字符画；动图也能逐帧渲染。</p>
+  </section>
+
+  <section class="bench">
+
+    <div class="pane pane-source">
+      <div class="pane-head">
+        <span class="label">原图</span>
+        <span class="note" id="source-note">尚未载入</span>
+      </div>
+
+      <label class="drop" id="drop" for="file">
+        <input type="file" id="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" hidden>
+        <span class="ornament" aria-hidden="true">.:-=+*#%@</span>
+        <span class="drop-title">拖入一张图片</span>
+        <span class="drop-sub">也可以粘贴，或点击选择文件（支持动图 GIF / WebP）</span>
+        <button type="button" class="sample-link" id="try-sample">没有现成照片？试试示例图片</button>
+      </label>
+
+      <figure class="source-figure" id="source-figure" hidden>
+        <img id="preview" alt="你上传的图片">
+      </figure>
+    </div>
+
+    <div class="pane pane-out" id="outpane">
+      <div class="pane-head">
+        <span class="label" id="out-label">字符</span>
+        <span class="note" id="out-note">尚未选择图片</span>
+      </div>
+
+      <div class="sheet" id="sheet">
+        <div class="legend" id="legend" aria-label="当前使用的字符集"></div>
+        <pre class="ascii" id="ascii" hidden></pre>
+        <img class="sheet-img" id="sheet-img" alt="渲染后的字符图" hidden>
+      </div>
+    </div>
+
+  </section>
+
+  <section class="controls" aria-label="渲染设置">
+
+    <div class="controls-row">
+      <div class="group">
+        <span class="group-label">字符数量</span>
+        <div class="seg" id="mode-seg" role="group" aria-label="字符数量"></div>
+      </div>
+
+      <div class="group">
+        <span class="group-label">纸张</span>
+        <div class="seg" id="paper-seg" role="group" aria-label="纸张"></div>
+      </div>
+
+      <div class="group">
+        <span class="group-label">颜色</span>
+        <div class="switch-row">
+          <label class="switch">
+            <input type="checkbox" id="color">
+            <span class="track" aria-hidden="true"></span>
+            <span class="switch-text">取自原图色彩</span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div class="group group-slider">
+      <span class="group-label">列数 <output id="cols-out">150</output></span>
+      <input type="range" id="columns" min="16" max="320" step="1" value="150"
+             aria-label="每行字符数">
+    </div>
+
+    <div class="group group-lang">
+      <span class="group-label">语言</span>
+      <div class="chips" id="lang-chips" role="group" aria-label="语言"></div>
+    </div>
+
+    <div class="group-actions">
+      <button type="button" class="btn btn-primary" id="dl-png" disabled>下载 PNG</button>
+      <button type="button" class="btn" id="dl-gif" disabled hidden>下载 GIF</button>
+      <button type="button" class="btn" id="dl-txt" disabled>下载 TXT</button>
+    </div>
+
+  </section>
+
+  <footer class="foot">
+    <span>Ascify <span id="version">0.1.0</span></span>
+    <span>字体：DejaVu Sans Mono、Noto Sans CJK、JetBrains Mono</span>
+  </footer>
+
+</main>
+
+<script src="/static/app.js?v=3"></script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+*
+!Dockerfile
+!requirements.txt
+!ascify
+!ascify/**/*.py
+!static
+!static/**

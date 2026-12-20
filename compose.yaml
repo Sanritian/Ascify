@@ -1,0 +1,16 @@
+services:
+  ascify:
+    build: .
+    ports:
+      - "${ASCIFY_HOST:-0.0.0.0}:${ASCIFY_PORT:-8002}:8000"
+    environment:
+      ASCIFY_MAX_UPLOAD_MB: ${ASCIFY_MAX_UPLOAD_MB:-12}
+      ASCIFY_MAX_FRAMES: ${ASCIFY_MAX_FRAMES:-72}
+      ASCIFY_RATE_LIMIT: ${ASCIFY_RATE_LIMIT:-40}
+    restart: unless-stopped
+    # the service keeps everything in memory and never writes to disk
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,mode=1777
+    security_opt:
+      - no-new-privileges:true
