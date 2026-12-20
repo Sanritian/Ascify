@@ -22,7 +22,9 @@ def build_parser() -> argparse.ArgumentParser:
         "-l", "--language", default="english", choices=sorted(charsets.LANGUAGES)
     )
     p.add_argument("-c", "--columns", type=int, default=150)
-    p.add_argument("--paper", default="bone", choices=list(engine.PAPERS))
+    p.add_argument(
+        "--paper", default=engine.DEFAULT_OPTIONS["paper"], choices=list(engine.PAPERS)
+    )
     p.add_argument("--color", action="store_true", help="使用原图颜色（仅 PNG）")
     p.add_argument("-s", "--scale", type=int, default=2, help="输出放大倍数，1-4")
     return p

@@ -58,6 +58,35 @@
     },
   };
 
+  // Browser locale -> Ascify charset language.
+  const LOCALE_LANGUAGE = {
+    en: "english",
+    de: "german",
+    fr: "french",
+    es: "spanish",
+    it: "italian",
+    pt: "portuguese",
+    pl: "polish",
+    ru: "russian",
+    zh: "chinese",
+    ja: "japanese",
+    ko: "korean",
+  };
+
+  function detectLanguage(languages) {
+    if (typeof navigator === "undefined") return null;
+    const available = new Set((languages || []).map((lang) => lang.key));
+    const preferred = [];
+    if (navigator.languages) preferred.push(...Array.from(navigator.languages));
+    if (navigator.language) preferred.push(navigator.language);
+    for (const tag of preferred) {
+      const primary = String(tag || "").toLowerCase().split(/[-_]/)[0];
+      const key = LOCALE_LANGUAGE[primary];
+      if (key && available.has(key)) return key;
+    }
+    return null;
+  }
+
   // ------------------------------------------------------------------ boot
 
   async function boot() {
@@ -77,6 +106,8 @@
 
     const cfg = state.cfg;
     Object.assign(state.opts, cfg.defaults);
+    const detectedLanguage = detectLanguage(cfg.languages);
+    if (detectedLanguage) state.opts.language = detectedLanguage;
 
     cfg.languages.forEach((l) => (state.family[l.key] = l.family));
 
@@ -295,6 +326,8 @@
         return;
       }
       state.info = await res.json();
+      // Still images open with source colours on; animations keep the toggle.
+      if (state.info && !state.info.animated) state.opts.color = true;
     } catch (_) {
       if (state.file !== file) return;
       state.info = null;

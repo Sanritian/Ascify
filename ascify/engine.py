@@ -30,7 +30,7 @@ DEFAULT_OPTIONS = {
     "mode": "complex",
     "language": charsets.DEFAULT_LANGUAGE,
     "columns": 150,
-    "paper": "bone",
+    "paper": "ink",
     "color": False,
     "scale": 2,
 }
