@@ -5,25 +5,57 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ascify — 把照片写成字符</title>
 <meta name="description" content="把照片转换成字符画。十种或七十种字符、十一种语言，支持动图。">
+<meta name="color-scheme" content="light dark">
+<script>
+  (() => {
+    try {
+      const saved = localStorage.getItem("ascify-theme");
+      const dark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      document.documentElement.dataset.theme = saved === "dark" || saved === "light" ? saved : (dark ? "dark" : "light");
+    } catch (_) {
+      document.documentElement.dataset.theme = "light";
+    }
+  })();
+</script>
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/static/style.css?v=3">
+<link rel="stylesheet" href="/static/style.css?v=12">
 </head>
 <body>
 
-<header class="topbar">
-  <div class="brand">
-    <span class="wordmark">Ascify</span>
-    <span class="tag">图片&nbsp;→&nbsp;字符</span>
+<header class="site-head">
+  <div class="topbar">
+    <div class="brand">
+      <span class="brand-dot" aria-hidden="true"></span>
+      <span class="brand-copy">
+        <span class="wordmark">Ascify</span>
+        <span class="tag">图片转字符 · 支持动图</span>
+      </span>
+    </div>
+    <div class="topbar-right">
+      <button type="button" class="theme-toggle" id="theme-toggle" aria-label="切换到夜间模式" aria-pressed="false">
+        <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3a6.36 6.36 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+        </svg>
+        <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"/>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.42 1.42"/>
+        </svg>
+      </button>
+      <div class="meta" id="health" aria-live="polite"></div>
+    </div>
   </div>
-  <div class="meta" id="health" aria-live="polite"></div>
 </header>
 
 <main>
 
   <section class="intro">
-    <p class="eyebrow">一个字符，就是一个像素</p>
-    <h1>把每个像素，写成<span class="accent">清新的字符</span>。</h1>
-    <p class="lede">拖入一张照片，用十种或七十种字符、十一种语言重绘成字符画；动图也能逐帧渲染。</p>
+    <div class="intro-mark" aria-hidden="true"><span class="mark-dot"></span><span class="mark-line"></span></div>
+    <p class="eyebrow">Korean Minimal · 图像字符化工作台</p>
+    <h1>把照片，转成<span class="accent">字符画</span>。</h1>
+    <p class="lede">调整字符、色彩与纸张，让静态图片和动图呈现新的样子。</p>
+    <div class="script-strip" aria-hidden="true">
+      <span>Aa</span><span>字</span><span>あ</span><span>한</span><span>Я</span><span>@#%</span>
+    </div>
   </section>
 
   <section class="bench">
@@ -34,29 +66,49 @@
         <span class="note" id="source-note">尚未载入</span>
       </div>
 
-      <label class="drop" id="drop" for="file">
+      <div class="drop" id="drop" role="group" aria-label="图片上传区域">
         <input type="file" id="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" hidden>
         <span class="ornament" aria-hidden="true">.:-=+*#%@</span>
         <span class="drop-title">拖入一张图片</span>
-        <span class="drop-sub">也可以粘贴，或点击选择文件（支持动图 GIF / WebP）</span>
-        <button type="button" class="sample-link" id="try-sample">没有现成照片？试试示例图片</button>
-      </label>
+        <span class="drop-sub">也可以粘贴，或选择文件 · 支持 GIF / WebP 动图</span>
+        <div class="drop-actions">
+          <button type="button" class="drop-pick" id="drop-pick">选择图片</button>
+          <button type="button" class="sample-link" id="try-sample">试试示例图片</button>
+        </div>
+      </div>
 
       <figure class="source-figure" id="source-figure" hidden>
         <img id="preview" alt="你上传的图片">
+        <figcaption class="figure-actions">
+          <button type="button" class="figure-btn" id="replace-image">更换图片</button>
+          <button type="button" class="figure-btn" id="clear-image">清除</button>
+        </figcaption>
       </figure>
     </div>
 
-    <div class="pane pane-out" id="outpane">
+    <div class="pane pane-out" id="outpane" aria-busy="false">
       <div class="pane-head">
         <span class="label" id="out-label">字符</span>
-        <span class="note" id="out-note">尚未选择图片</span>
+        <div class="pane-head-tools">
+          <span class="note" id="out-note" aria-live="polite" aria-atomic="true">尚未选择图片</span>
+          <button type="button" class="pane-tool" id="expand-output" disabled>全屏预览</button>
+        </div>
       </div>
 
-      <div class="sheet" id="sheet">
+      <div class="sheet" id="sheet" data-paper="ink">
+        <span class="sheet-corners" aria-hidden="true"></span>
         <div class="legend" id="legend" aria-label="当前使用的字符集"></div>
         <pre class="ascii" id="ascii" hidden></pre>
         <img class="sheet-img" id="sheet-img" alt="渲染后的字符图" hidden>
+        <div class="sheet-state" id="sheet-state" role="status" aria-live="polite" hidden>
+          <span class="state-spinner" aria-hidden="true"></span>
+          <span id="sheet-state-text"></span>
+          <span class="render-progress" id="render-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
+            <span class="render-progress-fill" id="render-progress-fill"></span>
+          </span>
+          <button type="button" class="state-action" id="retry-render" hidden>重新渲染</button>
+          <button type="button" class="state-action" id="cancel-render" hidden>取消</button>
+        </div>
       </div>
     </div>
 
@@ -64,55 +116,111 @@
 
   <section class="controls" aria-label="渲染设置">
 
-    <div class="controls-row">
-      <div class="group">
-        <span class="group-label">字符数量</span>
-        <div class="seg" id="mode-seg" role="group" aria-label="字符数量"></div>
-      </div>
-
-      <div class="group">
-        <span class="group-label">纸张</span>
-        <div class="seg" id="paper-seg" role="group" aria-label="纸张"></div>
-      </div>
-
-      <div class="group">
-        <span class="group-label">颜色</span>
-        <div class="switch-row">
-          <label class="switch">
-            <input type="checkbox" id="color">
-            <span class="track" aria-hidden="true"></span>
-            <span class="switch-text">取自原图色彩</span>
-          </label>
-        </div>
-      </div>
+    <div class="control-toolbar">
+      <label class="toolbar-field" for="preset-select">
+        <span class="toolbar-label">预设</span>
+        <select id="preset-select">
+          <option value="">选择一个工作流</option>
+        </select>
+      </label>
+      <button type="button" class="btn" id="share-settings">分享设置</button>
     </div>
 
-    <div class="group group-slider">
-      <span class="group-label">列数 <output id="cols-out">150</output></span>
+    <div class="ctrl ctrl-canvas" role="group" aria-label="画布">
+      <span class="ctrl-title">画布</span>
+      <span class="group-label">字符数量</span>
+      <div class="seg" id="mode-seg" role="group" aria-label="字符数量"></div>
+      <label class="group-label custom-label" for="custom-charset">自定义字符集</label>
+      <textarea id="custom-charset" rows="2" maxlength="120" spellcheck="false"
+                placeholder="留空使用语言字符集" aria-describedby="custom-charset-note"></textarea>
+      <span class="field-note" id="custom-charset-note">输入字符后会按墨量重新排序</span>
+      <div class="group-label">
+        <label for="columns">列数</label>
+        <span class="column-values">
+          <output id="cols-out">150</output>
+          <input type="number" id="columns-number" min="16" max="400" step="1" value="150" aria-label="每行字符数">
+        </span>
+      </div>
       <input type="range" id="columns" min="16" max="320" step="1" value="150"
              aria-label="每行字符数">
     </div>
 
-    <div class="group group-lang">
-      <span class="group-label">语言</span>
+    <div class="ctrl ctrl-style" role="group" aria-label="风格">
+      <span class="ctrl-title">风格</span>
+      <span class="group-label">纸张</span>
+      <div class="seg" id="paper-seg" role="group" aria-label="纸张"></div>
+      <div class="switch-row">
+        <label class="switch">
+          <input type="checkbox" id="color">
+          <span class="track" aria-hidden="true"></span>
+          <span class="switch-text">取自原图色彩</span>
+        </label>
+      </div>
+      <div class="adjustments">
+        <label class="adjustment" for="brightness">
+          <span>亮度 <output id="brightness-out">0</output></span>
+          <input type="range" id="brightness" min="-100" max="100" step="1" value="0">
+        </label>
+        <label class="adjustment" for="contrast">
+          <span>对比度 <output id="contrast-out">0</output></span>
+          <input type="range" id="contrast" min="-100" max="100" step="1" value="0">
+        </label>
+        <label class="switch adjustment-invert">
+          <input type="checkbox" id="invert">
+          <span class="track" aria-hidden="true"></span>
+          <span class="switch-text">反色</span>
+        </label>
+      </div>
+    </div>
+
+    <div class="ctrl ctrl-lang" role="group" aria-label="语言">
+      <span class="ctrl-title">语言</span>
       <div class="chips" id="lang-chips" role="group" aria-label="语言"></div>
     </div>
 
     <div class="group-actions">
+      <button type="button" class="btn" id="copy-text" disabled>复制字符</button>
+      <button type="button" class="btn" id="copy-markdown" disabled>复制 Markdown</button>
+      <button type="button" class="btn" id="copy-html" disabled>复制 HTML</button>
+      <button type="button" class="btn" id="reset-defaults">恢复默认</button>
       <button type="button" class="btn btn-primary" id="dl-png" disabled>下载 PNG</button>
+      <button type="button" class="btn" id="dl-svg" disabled>下载 SVG</button>
       <button type="button" class="btn" id="dl-gif" disabled hidden>下载 GIF</button>
       <button type="button" class="btn" id="dl-txt" disabled>下载 TXT</button>
     </div>
 
+    <section class="history" id="history" aria-label="最近作品" hidden>
+      <div class="history-head">
+        <span class="ctrl-title">最近作品</span>
+        <button type="button" class="text-button" id="clear-history">清空</button>
+      </div>
+      <div class="history-list" id="history-list"></div>
+    </section>
+
   </section>
 
   <footer class="foot">
-    <span>Ascify <span id="version">0.1.0</span></span>
-    <span>字体：DejaVu Sans Mono、Noto Sans CJK、JetBrains Mono</span>
+    <span class="foot-brand">Ascify <span id="version">0.1.0</span></span>
+    <span>字体 · DejaVu Sans Mono / Noto Sans CJK / JetBrains Mono</span>
+    <span>Developed by <a class="blog-link" href="https://cba.li" target="_blank" rel="noopener noreferrer">CBA</a></span>
   </footer>
 
 </main>
 
-<script src="/static/app.js?v=4"></script>
+<div class="preview-modal" id="preview-modal" role="dialog" aria-modal="true" aria-labelledby="preview-modal-title" hidden>
+  <div class="preview-modal-backdrop" data-close-preview></div>
+  <div class="preview-modal-card">
+    <div class="preview-modal-head">
+      <span id="preview-modal-title">输出预览</span>
+      <button type="button" class="pane-tool" id="close-preview">关闭</button>
+    </div>
+    <div class="preview-modal-content" id="preview-modal-content">
+      <pre class="modal-ascii" id="modal-ascii" hidden></pre>
+      <img class="modal-img" id="modal-img" alt="放大的字符画预览" hidden>
+    </div>
+  </div>
+</div>
+
+<script src="/static/app.js?v=11"></script>
 </body>
 </html>

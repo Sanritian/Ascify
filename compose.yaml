@@ -6,6 +6,9 @@ services:
     environment:
       ASCIFY_MAX_UPLOAD_MB: ${ASCIFY_MAX_UPLOAD_MB:-12}
       ASCIFY_MAX_FRAMES: ${ASCIFY_MAX_FRAMES:-72}
+      ASCIFY_MAX_RENDER_SECONDS: ${ASCIFY_MAX_RENDER_SECONDS:-45}
+      ASCIFY_RENDER_CACHE_ITEMS: ${ASCIFY_RENDER_CACHE_ITEMS:-32}
+      ASCIFY_RENDER_CACHE_MB: ${ASCIFY_RENDER_CACHE_MB:-128}
       ASCIFY_RATE_LIMIT: ${ASCIFY_RATE_LIMIT:-40}
     restart: unless-stopped
     # the service keeps everything in memory and never writes to disk

@@ -42,7 +42,7 @@ curl -fsS -o sheet.png -F file=@static/sample.jpg -F language=chinese -F color=t
 curl -fsS -F file=@anim.gif -F format=gif -F columns=80 http://127.0.0.1:8002/api/render -o anim-out.gif
 ```
 
-`/api/inspect` 返回图片宽高、帧数、是否动图与总时长；`/api/render` 的 `format` 支持 `txt`、`png`、`gif`、`webp`，动图超过 `ASCIFY_MAX_FRAMES`（默认 72）会拒绝。
+`/api/inspect` 返回图片宽高、帧数、是否动图与总时长；`/api/render` 的 `format` 支持 `txt`、`png`、`svg`、`gif`、`webp`，动图超过 `ASCIFY_MAX_FRAMES`（默认 72）会拒绝。网页端动图使用 `/api/render-job`、`/api/render-job/{id}` 和 `/api/render-job/{id}/result` 显示帧进度；`DELETE /api/render-job/{id}` 请求取消任务。直接调用 `/api/render` 仍然同步返回结果。相同图片和设置会使用短期内存缓存，单次渲染超过 `ASCIFY_MAX_RENDER_SECONDS`（默认 45 秒）会返回 504。
 
 ## 命令行
 

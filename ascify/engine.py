@@ -10,9 +10,10 @@ import functools
 import io
 import time
 from dataclasses import dataclass
+from xml.sax.saxutils import escape
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageOps
+from PIL import Image, ImageDraw, ImageEnhance, ImageOps
 
 from . import charsets
 from .fonts import FontUnavailable, load_font
@@ -33,6 +34,10 @@ DEFAULT_OPTIONS = {
     "paper": "ink",
     "color": False,
     "scale": 2,
+    "brightness": 0,
+    "contrast": 0,
+    "invert": False,
+    "charset": "",
 }
 
 
@@ -44,6 +49,10 @@ class Options:
     paper: str = "bone"
     color: bool = False
     scale: int = 2
+    brightness: int = 0
+    contrast: int = 0
+    invert: bool = False
+    charset: str = ""
 
     def validate(self) -> "Options":
         if self.mode not in MODES:
@@ -56,6 +65,14 @@ class Options:
             raise ValueError("paper 必须是以下之一：%s" % ", ".join(PAPERS))
         if self.scale < 1 or self.scale > 4:
             raise ValueError("scale 必须在 1 到 4 之间")
+        if self.brightness < -100 or self.brightness > 100:
+            raise ValueError("brightness 必须在 -100 到 100 之间")
+        if self.contrast < -100 or self.contrast > 100:
+            raise ValueError("contrast 必须在 -100 到 100 之间")
+        if self.charset and len(dict.fromkeys(self.charset)) < 2:
+            raise ValueError("自定义字符集至少需要 2 个不同字符")
+        if len(self.charset) > 120:
+            raise ValueError("自定义字符集最多 120 个字符")
         return self
 
 
@@ -77,6 +94,7 @@ class Result:
     columns: int
     rows: int
     elapsed_ms: int
+    svg: str | None = None
 
 
 @dataclass
@@ -221,7 +239,7 @@ def _measure_ink(pool: str, font, advance: int, cell_height: int) -> list[float]
 
 
 @functools.lru_cache(maxsize=64)
-def build_ramp(language: str, mode: str) -> Ramp:
+def build_ramp(language: str, mode: str, custom_charset: str = "") -> Ramp:
     if language not in charsets.LANGUAGES:
         raise ValueError("未知语言：%r" % language)
     if mode not in MODES:
@@ -238,11 +256,14 @@ def build_ramp(language: str, mode: str) -> Ramp:
     glyph_h = max(1, bbox[3] - bbox[1])
     baseline_offset = (cell_height - glyph_h) / 2.0 - bbox[1]
 
-    pool = "".join(dict.fromkeys(charsets.pool_for(language)))  # dedupe, keep order
+    source = custom_charset or charsets.pool_for(language)
+    pool = "".join(dict.fromkeys(source))  # dedupe, keep order
+    if len(pool) < 2:
+        raise ValueError("字符集至少需要 2 个不同字符")
     ink = _measure_ink(pool, font, advance, cell_height)
     order = sorted(range(len(pool)), key=lambda i: ink[i])
 
-    n = MODES[mode]
+    n = len(pool) if custom_charset else MODES[mode]
     n = min(n, len(order))
     if n == 1:
         picked = [order[0]]
@@ -285,6 +306,16 @@ def _sample(img: Image.Image, columns: int, rows: int) -> tuple[np.ndarray, np.n
     return lum, rgb
 
 
+def _adjust(img: Image.Image, opt: Options) -> Image.Image:
+    if opt.brightness:
+        img = ImageEnhance.Brightness(img).enhance(1.0 + opt.brightness / 100.0)
+    if opt.contrast:
+        img = ImageEnhance.Contrast(img).enhance(1.0 + opt.contrast / 100.0)
+    if opt.invert:
+        img = ImageOps.invert(img)
+    return img
+
+
 def _indices(lum: np.ndarray, ramp: Ramp) -> np.ndarray:
     n = len(ramp.chars)
     if n == 1:
@@ -304,16 +335,17 @@ def render(
     *,
     want_text: bool = False,
     want_image: bool = False,
+    want_svg: bool = False,
 ) -> Result:
     opt = (opt or Options()).validate()
     started = time.perf_counter()
 
     try:
-        ramp = build_ramp(opt.language, opt.mode)
+        ramp = build_ramp(opt.language, opt.mode, opt.charset)
     except FontUnavailable as exc:
         raise ValueError(str(exc)) from exc
 
-    img = prepare(img)
+    img = _adjust(prepare(img), opt)
     width, height = img.size
     # never ask for more cells across than there are pixels to fill them
     columns = max(1, min(int(opt.columns), width))
@@ -335,14 +367,19 @@ def render(
     if want_image:
         out_image = _draw(idx, rgb, chars, ramp, columns, rows, opt)
 
+    svg = None
+    if want_svg:
+        svg = _draw_svg(idx, rgb, chars, ramp, columns, rows, opt)
+
     elapsed = int(round((time.perf_counter() - started) * 1000))
-    return Result(text=text, image=out_image, columns=columns, rows=rows, elapsed_ms=elapsed)
+    return Result(text=text, image=out_image, svg=svg, columns=columns, rows=rows, elapsed_ms=elapsed)
 
 
 def render_animation(
     frames: list[Image.Image],
     durations: list[int],
     opt: Options | None = None,
+    progress=None,
 ) -> AnimationResult:
     opt = (opt or Options()).validate()
     if not frames:
@@ -350,7 +387,7 @@ def render_animation(
     started = time.perf_counter()
 
     try:
-        ramp = build_ramp(opt.language, opt.mode)
+        ramp = build_ramp(opt.language, opt.mode, opt.charset)
     except FontUnavailable as exc:
         raise ValueError(str(exc)) from exc
 
@@ -358,8 +395,8 @@ def render_animation(
     out_frames: list[Image.Image] = []
     columns = rows = 0
     aspect = CELL_ASPECT[charsets.LANGUAGES[opt.language]["family"]]
-    for frame in frames:
-        img = prepare(frame)
+    for frame_index, frame in enumerate(frames, start=1):
+        img = _adjust(prepare(frame), opt)
         width, height = img.size
         columns = max(1, min(int(opt.columns), width))
         columns, rows = grid_shape(width, height, columns, aspect)
@@ -368,6 +405,8 @@ def render_animation(
         lum, rgb = _sample(img, columns, rows)
         idx = _indices(lum, ramp)
         out_frames.append(_draw(idx, rgb, chars, ramp, columns, rows, opt))
+        if progress:
+            progress(frame_index, len(frames))
 
     out_durations = [
         durations[i] if i < len(durations) else 100 for i in range(len(frames))
@@ -434,3 +473,54 @@ def _draw(
             # every glyph exactly on its cell
             draw.text((0, y), row, font=font, fill=fg)
     return canvas
+
+
+def _draw_svg(
+    idx: np.ndarray,
+    rgb: np.ndarray,
+    chars: np.ndarray,
+    ramp: Ramp,
+    columns: int,
+    rows: int,
+    opt: Options,
+) -> str:
+    scale = int(opt.scale)
+    advance = max(1, int(round(ramp.advance * scale)))
+    cell_height = max(1, int(round(ramp.cell_height * scale)))
+    width = advance * columns
+    height = cell_height * rows
+    if opt.paper == "ink":
+        background, foreground = "#000000", "#ffffff"
+    else:
+        background, foreground = "#ffffff", "#000000"
+    font_size = max(1, int(round(FONT_SIZE[charsets.LANGUAGES[opt.language]["family"]] * scale)))
+    lines = [
+        '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d">'
+        % (width, height, width, height),
+        '<rect width="100%%" height="100%%" fill="%s"/>' % background,
+        '<g font-family="monospace" font-size="%dpx" xml:space="preserve">' % font_size,
+    ]
+    grid = chars[idx].tolist()
+    if opt.color:
+        colors = (np.clip(rgb, 0, 255) // 8 * 8 + 4).astype(np.uint8).tolist()
+        for row in range(rows):
+            baseline = int((row + 0.8) * cell_height)
+            parts = ['<text y="%d">' % baseline]
+            for col in range(columns):
+                rr, gg, bb = colors[row][col]
+                char = escape(grid[row][col])
+                parts.append(
+                    '<tspan x="%d" fill="#%02x%02x%02x">%s</tspan>'
+                    % (col * advance, rr, gg, bb, char)
+                )
+            parts.append("</text>")
+            lines.append("".join(parts))
+    else:
+        for row in range(rows):
+            baseline = int((row + 0.8) * cell_height)
+            lines.append(
+                '<text x="0" y="%d" fill="%s">%s</text>'
+                % (baseline, foreground, escape("".join(grid[row])))
+            )
+    lines.extend(["</g>", "</svg>"])
+    return "".join(lines)
